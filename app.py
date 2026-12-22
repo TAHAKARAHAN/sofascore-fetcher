@@ -69,6 +69,7 @@ class Session:
         self.harvested_at: float = 0.0
         self.harvest_count: int = 0
         self.last_error: str = ""
+        self.last_page: dict[str, Any] = {}
         self._lock = asyncio.Lock()
 
     @property
@@ -93,6 +94,9 @@ class Session:
     async def _harvest(self) -> bool:
         from playwright.async_api import async_playwright
 
+        # TESHIS: ilk denemede harvest "basarili" donup 0 cerez topladi ve hicbir yerde
+        # neden yazmiyordu — justwatch'taki yutulan catch'in aynisi. Artik sayfanin HTTP
+        # kodu, basligi, boyu ve cerez ADLARI (deger DEGIL) kaydediliyor.
         try:
             async with async_playwright() as p:
                 browser = await p.chromium.launch(
@@ -107,7 +111,7 @@ class Session:
                 try:
                     ctx = await browser.new_context(locale="en-US")
                     page = await ctx.new_page()
-                    await page.goto(ORIGIN + "/", wait_until="domcontentloaded", timeout=HARVEST_TIMEOUT_MS)
+                    nav = await page.goto(ORIGIN + "/", wait_until="domcontentloaded", timeout=HARVEST_TIMEOUT_MS)
                     # Challenge varsa çözülmesi birkaç saniye sürer; cf_clearance ÇEREZİNİ bekle.
                     # Sabit bir sleep yerine koşulu beklemek, hem hızlı hem güvenilir.
                     deadline = time.time() + HARVEST_TIMEOUT_MS / 1000
@@ -118,6 +122,21 @@ class Session:
                             break
                         await page.wait_for_timeout(500)
                     ua = await page.evaluate("navigator.userAgent")
+                    try:
+                        html = await page.content()
+                    except Exception:
+                        html = ""
+                    self.last_page = {
+                        "status": nav.status if nav else None,
+                        "url": page.url[:120],
+                        "title": (await page.title())[:80],
+                        "bytes": len(html),
+                        "cookieNames": sorted(c["name"] for c in cookies),
+                        "cfMarker": next((m for m in ("challenges.cloudflare.com", "cf-chl", "Just a moment",
+                                                      "Sorry, you have been blocked", "Attention Required")
+                                          if m in html), None),
+                    }
+                    print({"stage": "harvest", **self.last_page}, flush=True)
                     self.cookies = {c["name"]: c["value"] for c in cookies}
                     self.user_agent = ua
                     self.harvested_at = time.time()
@@ -138,7 +157,7 @@ session = Session()
 
 # Hangi surumun kostugunu SUPHEYE YER BIRAKMADAN gosterir. 2026-12-22'de Render "live"
 # raporlarken eski kod servis ediyordu ve bunu ayirt etmek bir tur yaktirdi.
-BUILD = "2026-12-22-cookie-harvest"
+BUILD = "2026-12-22-cookie-harvest-diag"
 
 
 @app.get("/version")
@@ -157,6 +176,7 @@ async def health() -> dict[str, Any]:
         "ageSeconds": None if session.harvested_at == 0 else int(session.age),
         "harvests": session.harvest_count,
         "lastError": session.last_error,
+        "lastPage": session.last_page,
     }
 
 
