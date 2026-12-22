@@ -1,3 +1,4 @@
 curl_cffi>=0.7
 fastapi>=0.110
 uvicorn[standard]>=0.29
+playwright>=1.49
