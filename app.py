@@ -136,6 +136,16 @@ class Session:
 session = Session()
 
 
+# Hangi surumun kostugunu SUPHEYE YER BIRAKMADAN gosterir. 2026-12-22'de Render "live"
+# raporlarken eski kod servis ediyordu ve bunu ayirt etmek bir tur yaktirdi.
+BUILD = "2026-12-22-cookie-harvest"
+
+
+@app.get("/version")
+async def version() -> dict[str, str]:
+    return {"build": BUILD, "origin": ORIGIN}
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     """Durum görünür olsun: ÇEREZSİZ bir servis 403 fabrikasıdır ve eski sürümde bu

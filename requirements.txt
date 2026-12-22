@@ -1,4 +1,7 @@
 curl_cffi>=0.7
 fastapi>=0.110
 uvicorn[standard]>=0.29
-playwright>=1.49
+# Python paketi, Dockerfile'daki Playwright imajinin surumuyle BIREBIR ayni olmali.
+# Imaj Chromium'u kendi revizyonuyla getiriyor; pip daha yeni bir playwright kurarsa
+# "Executable doesn't exist" ile patlar. 2026-12-22'de tam bu oldu (imaj 1.49, pip 1.66.1).
+playwright==1.49.0
